@@ -996,6 +996,7 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
       if (kind === 'special') {
         f.qi = 0;
         f.safety = 15;
+        this.stop(25); // shared cinematic pause; the combat clock and hit windows do not advance
         this.emit('special',f,{kind});
       }
     }
@@ -1062,9 +1063,9 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
           return;
         }
       }
-      this.swing(f);
+      this.swing(f,o);
     }
-    swing(f) {
+    swing(f,o) {
       const {windows} = moveOf(f);
       const special = f.state === 'special';
       if (special) f.strike = f.age < 20 ? 1 : f.age < 33 ? 2 : 3;
@@ -1073,7 +1074,12 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
       const delta = f.age - start;
       if (f.airAttack) f.vx *= .983;
       else if (special) {
-        f.vx = f.face * (delta >= -6 && delta < 5 ? (f.strike === 1 ? 1110 : 630) : 0);
+        const speed=delta >= -6 && delta < 5 ? (f.strike === 1 ? 1110 : 630) : 0;
+        // Keep the three cuts connected: a lunge stops short of the foe, rather than
+        // crossing behind them while the attack direction is locked. Depth escapes still work.
+        const gap=(o.x-f.x)*f.face;
+        const travel=gap>=0 && Math.abs(o.z-f.z)<=120 ? Math.min(speed,Math.max(0,(gap-95)*FPS)) : speed;
+        f.vx=f.face*travel;
       } else {
         const speed = f.state === 'heavy' ? 505 : [206,245,393][f.chain-1];
         f.vx = delta >= -4 && delta < 6 ? speed * f.face * (f.low ? .78 : 1) : 0;
@@ -1591,7 +1597,7 @@ $('moves').innerHTML=[
  ['重击','K','8','可直接破防，但会被及时闪避躲过'],
  ['格挡','L','9','仅防轻击与必杀，无法防重击；及时格挡可弹反'],
  ['闪避','U','0','可配合方向纵深或横向闪避，短暂无敌仅对重击有效'],
- ['必杀','I','−','剑气满时突进三连斩']
+ ['必杀','I','−','剑气满时召出墨龙、御剑三斩，可被格挡']
 ].map(([n,a,b,d])=>'<tr><td>'+n+'</td><td>'+keys(a)+'</td><td>'+keys(b)+'</td><td>'+d+'</td></tr>').join('');
 for(const [n,x,y,s] of [['left',20,666,'←'],['right',232,666,'→'],['back',126,561,'↑'],['front',126,770,'↓'],['light',1234,762,'轻'],['heavy',1363,733,'重'],['guard',1480,673,'防'],['dash',1190,634,'闪'],['special',1331,586,'绝']]){
  $('touchpad').insertAdjacentHTML('beforeend','<button data-key="'+n+'" style="top:'+y+'px;left:'+x+'px">'+s+'</button>')
@@ -1639,7 +1645,7 @@ function begin(){
  pan=(WORLD-W/ZOOM)*.5;
  round++;stage=settings.place?settings.place-1:(round-1)%3;
  upgrade(stage+1);
- phase=0;jolt=0;splash=0;glint=0;seal='';fx=[];ghosts=[];damage=[100,100];playing=0;
+ phase=0;jolt=0;splash=0;glint=0;seal='';fx=[];ghosts=[];ultFX=[null,null];damage=[100,100];playing=0;
  sim=new InkFight({mode,difficulty:diffs[settings.difficulty],onEvent:onStrike});
  if(mode==='train')sim.fighters[0].qi=100;
  screen='intro';clearInput();bar();show();audio.play('round')
@@ -1706,6 +1712,223 @@ function lost(){clearInput();if(!dialog&&(screen==='fight'||screen==='intro'))sh
 addEventListener('blur',lost);document.addEventListener('visibilitychange',()=>{if(document.hidden)lost()});
 
 const labels=['一','二','三','四','五','六','七','八','九'];
+// 墨决 · 墨龙天剑：original ink choreography, no borrowed assets.
+// The cinematic is tied to combat events; the sword aura never creates extra hitboxes.
+const ultNames=['墨龙 · 天剑','绯龙 · 焚天'];
+const ultColors=[['#d5ad60','#ffedb1','#263c3d'],['#ef7f42','#fff0b8','#56251e']];
+let ultFX=[null,null];
+const smooth=n=>{n=cap(n);return n*n*(3-2*n)};
+const hash=n=>{let q=Math.sin(n*127.1+311.7)*43758.5453123;return q-Math.floor(q)};
+// A dry-brush winding dragon, pre-rendered once (including the frayed strands).
+const dragonArt=bitmap(1180,640,c=>{
+ function line(points,col,w){c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i+=3)c.bezierCurveTo(...points[i],...points[i+1],...points[i+2]);c.stroke()}
+ function shape(d,col){c.fillStyle=col;c.fill(new Path2D(d))}
+ // A long, curling stroke, twisting back behind the head.
+ const spine=[[103,448],[182,621],[360,543],[382,415],[407,263],[223,257],[242,148],[262,36],[484,45],[597,167],[707,280],[800,253],[897,193]];
+ for(let j=0;j<280;j++){
+  const off=(hash(j+8)-.5)*135,rough=(hash(j+91)-.5)*74;
+  const pts=spine.map(([x,y],i)=>[x+off*Math.sin(i*.86)+rough*(i===0?1.7:.32),y+off*Math.cos(i*.67)*(.04+i/13)+rough*(i===0?1.9:.17)]);
+  c.globalAlpha=.16+hash(j+713)*.70;
+  line(pts,j%9===0?'#8e8c7b':j%4===1?'#35413d':j%5===3?'#535950':'#101716',.45+hash(j+33)**1.5*9)
+ }
+ c.globalAlpha=1;
+ // Torn edges, flecks and fine receding tail threads.
+ for(let j=0;j<180;j++){
+  const x=hash(j+100)*855,y=64+hash(j+280)*480;
+  const xx=(x-350)/330, yy=(y-280)/230;
+  if(xx*xx+yy*yy<.88||hash(j+600)<.22)continue;
+  c.globalAlpha=.12+hash(j+21)*.42;c.fillStyle='#19201e';
+  c.beginPath();c.ellipse(x,y,1+hash(j+1)**3*10,1+hash(j+2)*2,hash(j+3)*3,0,tau);c.fill()
+ }
+ c.globalAlpha=1;
+ // Mane / jaw: broad folded brush silhouettes, pointed ears, long snout.
+ shape('M794 211 Q833 132 873 139 Q851 98 836 79 Q906 96 921 142 Q940 128 968 116 L953 155 Q1001 143 1034 185 Q1100 174 1117 189 Q1154 203 1141 215 Q1136 229 1113 243 Q1083 251 1043 250 Q1021 263 999 274 Q1039 292 1076 292 Q1092 294 1108 282 Q1100 305 1080 314 Q1043 326 1016 319 Q953 307 915 270 Q892 304 883 320 L877 265 Q837 299 809 311 L839 251 L774 263 Z','#151b1b');
+ shape('M829 222 Q881 164 937 167 L1040 196 L1119 208 L1100 220 L1032 222 L975 257 L1013 285 L975 270 L920 233 L862 267 Z','#3c4642');
+ shape('M873 187 L919 171 L991 194 L960 206 L920 202 L889 225 Z','#101918');
+ shape('M944 191 L990 197 L965 207 L944 201 Z','#ead395');
+ c.shadowColor='#efb334';c.shadowBlur=12;shape('M958 193 L979 197 L962 201 Z','#fff6ce');c.shadowBlur=0;
+ shape('M1037 224 L1120 221 L1103 238 L1042 244 L1010 237Z','#101614');
+ shape('M1042 255 L1061 245 L1055 267Z','#e5dcc0');
+ shape('M1082 247 L1094 240 L1089 258Z','#d1c5a4');
+ // Golden antler branches and long whiskers: ink stroke plus slender gilt edge.
+ const horns=[[[925,160],[908,118],[920,61],[967,27]],[[918,120],[891,97],[876,65],[885,32]],[[931,98],[964,77],[980,48],[995,14]],[[873,155],[839,106],[811,89],[787,73]],[[853,122],[852,86],[844,58],[819,38]]];
+ horns.forEach(p=>{line(p,'#262d2a',16);line(p,'#b59a62',5);line(p,'#efe1ad',1.6)});
+ const whiskers=[[[1109,210],[1168,161],[1143,108],[1172,70]],[[1109,230],[1159,261],[1154,342],[1078,369]],[[1008,280],[1045,341],[980,381],[955,365]]];
+ whiskers.forEach(p=>{line(p,'#1c2421',7);line(p,'#cbb986',1.9)});
+ // Mane: many tapered locks with separated brush fibres.
+ for(let i=0;i<22;i++){
+  const x=866+hash(i+41)*100,y=166+hash(i+85)*88;
+  const endX=x-110-hash(i+22)*105,endY=y+28+(hash(i+122)-.5)*150;
+  line([[x,y],[x-30,y+13],[endX+40,endY-12],[endX,endY]],i%5===0?'#827b63':i%3===0?'#3b4340':'#121919',1+hash(i+97)*9)
+ }
+ // Scattered broken scales along the broad shoulder.
+ for(let i=0;i<18;i++){
+  const x=615+i*13,y=196+Math.sin(i*.21)*55;
+  c.strokeStyle=i%4===0?'#9b8b61a0':'#a4a59747';c.lineWidth=1.5;
+  c.beginPath();c.moveTo(x-13,y-9);c.quadraticCurveTo(x+1,y-17,x+13,y-7);c.stroke()
+ }
+ // Secondary strokes conceal the digital edges: grain is cut out from the pigment itself.
+ c.save();c.globalCompositeOperation='source-atop';
+ for(let j=0;j<4200;j++){
+  const x=hash(j+1000)*1180,y=hash(j+20000)*640;
+  c.globalAlpha=.06+hash(j+20)*.20;c.fillStyle=j%3?'#b1ada0':'#050a08';
+  c.beginPath();c.ellipse(x,y,1+hash(j+300)*13,.3+hash(j+51)*1.7, -.34+hash(j+26)*1.1,0,tau);c.fill()
+ }
+ c.restore();c.save();c.globalCompositeOperation='destination-out';
+ for(let j=0;j<4200;j++){
+  c.globalAlpha=.10+hash(j+101)*.61;c.beginPath();
+  c.ellipse(hash(j+11000)*1180,hash(j+4040)*640,.5+hash(j+30)**2*8,.3+hash(j+68)*1.4,hash(j+400)*2.8,0,tau);c.fill()
+ }
+ c.restore();
+});
+function ultimateStart(e){
+ const f=sim.fighters[e.i];ultFX[e.i]={i:e.i,face:f.face,x:e.x,z:e.z||0,start:clock,last:clock,hit:0,slashX:e.x,slashY:Y+(e.z||0)-145,finish:null,cancel:null}
+}
+function ultimateEvent(e){
+ const u=ultFX[e.i];if(!u)return;
+ if(e.kind==='special'&&(e.type==='slash'||e.type==='heavy')){
+  u.hit=e.strike;u.last=clock;u.slashX=e.x;u.slashY=Y+(e.z||0)-e.y;
+  if(u.hit===3){u.finish=clock;jolt=max(jolt,9)}
+ }
+ if(e.kind==='special'&&e.type==='parry')u.cancel=clock;
+}
+function ultimateUpdate(){
+ for(let i=0;i<2;i++){
+  const u=ultFX[i];if(!u)continue;
+  const f=sim?.fighters[i];
+  if(!f||f.state!=='special'&&u.cancel===null&&u.finish===null)u.cancel=clock;
+  if(u.cancel!==null&&clock-u.cancel>.28||u.finish!==null&&clock-u.finish>.8||clock-u.start>2.8)ultFX[i]=null
+ }
+}
+function ultimateOpacity(u){
+ return smooth((clock-u.start)/.10)*(u.cancel===null?1:1-smooth((clock-u.cancel)/.28))*(u.finish===null?1:1-smooth((clock-u.finish-.2)/.57))
+}
+function ultimateWash(){
+ for(const u of ultFX){if(!u)continue;
+  const a=ultimateOpacity(u), t=clock-u.start;if(a<.005)continue;
+  // Suspended ink landscape. The centre and silhouettes stay readable.
+  ctx.save();
+  ctx.fillStyle='rgba(240,235,217,'+a*(u.hit===0?.76:.40)+')';ctx.fillRect(0,0,W,H);
+  const g=ctx.createRadialGradient(W*.50,H*.48,150,W*.5,H*.5,790);
+  g.addColorStop(0,'#17171900');g.addColorStop(.7,'#1b1c1944');g.addColorStop(1,'#111918e0');
+  ctx.globalAlpha=a*.89;ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=a*.47;
+  // The wet ink edges swell, leaving a white-paper opening.
+  ctx.save();ctx.translate(-85,155);ctx.rotate(-.94);ctx.drawImage(blackBrush,-360,-70,970,210);ctx.restore();
+  ctx.save();ctx.translate(W+58,630);ctx.rotate(-.94);ctx.drawImage(blackBrush,-435,-80,1000,225);ctx.restore();
+  ctx.globalAlpha=a*.14;
+  ctx.fillStyle=ctx.createPattern(grain,'repeat');ctx.fillRect(0,0,W,H);
+  ctx.restore()
+ }
+}
+// Jian silhouette, blade taper, hilt, gold fuller and soft bloom.
+function spiritSword(x,y,angle,len,a,col,hot){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=a;
+ const scale=len/200;ctx.scale(scale,scale);
+ ctx.shadowColor=col;ctx.shadowBlur=hot?20:8;
+ const g=ctx.createLinearGradient(-9,0,9,0);g.addColorStop(0,col);g.addColorStop(.48,'#fffcef');g.addColorStop(.53,'#fff2b4');g.addColorStop(1,col);
+ ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,-138);ctx.lineTo(9,-111);ctx.lineTo(8,35);ctx.lineTo(0,49);ctx.lineTo(-8,35);ctx.lineTo(-9,-111);ctx.closePath();ctx.fill();
+ ctx.shadowBlur=0;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(-27,41);ctx.lineTo(-16,34);ctx.lineTo(0,40);ctx.lineTo(16,34);ctx.lineTo(27,41);ctx.lineTo(16,48);ctx.lineTo(0,45);ctx.lineTo(-16,48);ctx.closePath();ctx.fill();
+ ctx.fillRect(-4,48,8,28);ctx.fillRect(-9,75,18,5);ctx.fillStyle='#fff3cd';ctx.fillRect(-1,-107,2,140);
+ ctx.restore()
+}
+function ultimateBehind(){
+ for(const u of ultFX){if(!u)continue;
+  const t=clock-u.start,a=ultimateOpacity(u),f=sim.fighters[u.i];
+  if(a<.005)continue;
+  const [col,bright,dark]=ultColors[u.i];
+  // Ground sigil, centered on caster, not on the opponent.
+  ctx.save();ctx.translate(f.x,Y+f.z-3);ctx.scale(1,.19);
+  ctx.globalAlpha=a*.68;ctx.strokeStyle=col;ctx.lineWidth=3;
+  const r=155+105*smooth(t/.50);
+  for(let j=0;j<2;j++){ctx.beginPath();ctx.arc(0,0,r-j*24,t*.8,t*.8+tau);ctx.stroke()}
+  ctx.strokeStyle=dark;ctx.lineWidth=8;ctx.beginPath();ctx.arc(0,0,r+11,-t*1.5,-t*1.5+5.5);ctx.stroke();
+  for(let j=0;j<12;j++){const angle=j*tau/12-t*.5;ctx.save();ctx.rotate(angle);ctx.strokeStyle=col;ctx.lineWidth=3;ctx.strokeRect(r-37,-7,14,14);ctx.restore()}
+  ctx.restore();
+  // A face-forward ink-dragon uncoils above the playable fighters.
+  const cx=Math.max(410,Math.min(WORLD-410,u.x+u.face*116));
+  const reveal=smooth(t/.35), fly=u.hit===3?smooth((clock-u.finish)/.43):0;
+  ctx.save();ctx.translate(cx+u.face*fly*540,393-35*fly);ctx.scale(u.face*(.83+.09*reveal),.83+.09*reveal);
+  ctx.rotate(Math.sin(t*2.4)*.025);
+  ctx.globalAlpha=a*(.70+.25*reveal)*(1-fly*.32);
+  ctx.drawImage(dragonArt,-610+140*(1-reveal),-315,1180,640);ctx.restore();
+  // Floating, dissolving pigment flecks.
+  for(let j=0;j<65;j++){
+   const k=hash(j+3),lift=(t*(.5+hash(j+73))*.75+k)%1;
+   ctx.save();ctx.globalAlpha=a*Math.sin(lift*pi)*.46;ctx.fillStyle=j%7===0?col:dark;
+   ctx.translate(cx+(hash(j+93)-.5)*880+u.face*lift*140,610-lift*560);ctx.rotate(hash(j+4)*2+t*.6);
+   ctx.beginPath();ctx.ellipse(0,0,2+hash(j+1)**2*10,.7+hash(j+2)*2,0,0,tau);ctx.fill();ctx.restore();
+  }
+  // The jian array rises in a fan. At each real cut, release the blades through the air.
+  for(let j=0;j<13;j++){
+   const p=j/12,angle=-1.18+2.36*p;
+   const gather=smooth((t-.025*j)/.35), elapsed=clock-u.last;
+   const going=u.hit>0?smooth((elapsed-.014*(j%5))/.29):0;
+   const sx=f.x+u.face*(85+Math.sin(angle)*480+going*(420+hash(j+54)*140));
+   const sy=395-Math.cos(angle)*205+(1-gather)*155+going*(148+hash(j+111)*89);
+   const opacity=a*gather*(1-going*.75)*(u.hit===3?.72:1);
+   if(u.hit&&going>.04){
+    ctx.save();ctx.globalAlpha=opacity*.46;ctx.strokeStyle=col;ctx.lineWidth=3;
+    ctx.shadowColor=col;ctx.shadowBlur=10;ctx.beginPath();ctx.moveTo(sx-u.face*(120+going*60),sy-65);ctx.lineTo(sx,sy);ctx.stroke();ctx.restore()
+   }
+   spiritSword(sx,sy,u.face*(angle*.44+going*2.05),116+80*hash(j+47),opacity,col,u.hit>0)
+  }
+ }
+}
+function inkCut(u,p,col,bright){
+ const e=smooth(p/.19),fade=1-smooth((p-.10)/.52),reach=u.hit===3?620:410;
+ ctx.save();ctx.translate(u.slashX,u.slashY);ctx.scale(u.face,1);
+ ctx.rotate(u.hit===2?.54:-.40);
+ ctx.globalAlpha=ultimateOpacity(u)*fade;
+ // Large sweeping brush trail. The luminous core starts at the actual sword.
+ ctx.save();ctx.globalAlpha*=.55;
+ ctx.drawImage(blackBrush,-reach*.44,-52,reach*1.45,105);ctx.restore();
+ ctx.shadowColor=col;ctx.shadowBlur=22;
+ const g=ctx.createLinearGradient(-90,0,reach,0);g.addColorStop(0,'#fff1bd00');g.addColorStop(.33,col);g.addColorStop(.67,bright);g.addColorStop(1,'#fff5d600');
+ ctx.fillStyle=g;
+ ctx.beginPath();ctx.moveTo(-reach*.38,32);ctx.quadraticCurveTo(reach*.36,-105,reach*(.24+.76*e),-18);ctx.quadraticCurveTo(reach*.28,-32,-reach*.38,32);ctx.fill();
+ ctx.shadowBlur=0;ctx.strokeStyle=bright;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-reach*.32,26);ctx.quadraticCurveTo(reach*.34,-69,reach*(.24+.76*e),-18);ctx.stroke();
+ for(let j=0;j<35;j++){
+  const x=hash(j+u.hit*71)*reach*1.2-reach*.35+p*(120+hash(j+10)*260),y=(hash(j+51)-.5)*(75+210*p);
+  ctx.globalAlpha=fade*ultimateOpacity(u)*(.25+.75*hash(j+921));
+  ctx.fillStyle=j%4===0?bright:j%3===1?col:'#181c18';
+  ctx.beginPath();ctx.ellipse(x,y,2+hash(j+991)**3*16,.8+hash(j+31)*2.8,-.1,0,tau);ctx.fill()
+ }
+ ctx.restore()
+}
+function ultimateFront(){
+ for(const u of ultFX){if(!u||!u.hit)continue;
+  const elapsed=clock-u.last;
+  if(elapsed<.68)inkCut(u,elapsed,...ultColors[u.i]);
+  if(u.hit===3&&elapsed<.55){
+   // A brief calligraphic cut blooming into dry ink, not a full-screen flash.
+   const a=ultimateOpacity(u)*(1-smooth(elapsed/.55));
+   ctx.save();ctx.translate(u.slashX,u.slashY);ctx.scale(u.face,1);ctx.rotate(-.10);
+   ctx.globalAlpha=a*.48;ctx.drawImage(blackBrush,-420,-41,1070,83);
+   ctx.strokeStyle=ultColors[u.i][1];ctx.lineWidth=4*(1-elapsed/.55);
+   ctx.beginPath();ctx.moveTo(-340,-7);ctx.lineTo(650,6);ctx.stroke();ctx.restore()
+  }
+ }
+}
+function ultimateTitle(){
+ for(const u of ultFX){if(!u)continue;
+  const t=clock-u.start,a=ultimateOpacity(u);if(t>1.25||a<.005)continue;
+  const col=ultColors[u.i][0],x=u.i?1260:310;
+  ctx.save();ctx.globalAlpha=a*(1-smooth((t-.84)/.41));
+  // Brush calligraphy is intentionally outside the combat lane, below health.
+  ctx.translate(x,182);ctx.drawImage(blackBrush,-121,-23,242,77);
+  title('绝  式',0,14,34,'#fff0d2',kai,'center','bold');
+  const chars=u.i?['绯','龙','焚','天']:['墨','龙','天','剑'];
+  for(let j=0;j<4;j++){
+   ctx.save();ctx.globalAlpha*=smooth((t-j*.038)/.14);
+   ctx.shadowColor='#ede1c5';ctx.shadowBlur=8;title(chars[j],0,91+j*60,63,'#1b1d1a',calli,'center','bold');ctx.restore()
+  }
+  ctx.strokeStyle=col;ctx.lineWidth=2;ctx.strokeRect(46,280,42,51);
+  ctx.fillStyle='#a42b1e';ctx.fillRect(49,283,36,45);title('墨决',67,305,19,'#fff1cf',kai,'center','bold');
+  ctx.restore()
+ }
+}
+
 function motes(x,y,n,dir,force,kind){
  for(let i=0;i<n;i++){
   let a=kind==='dust'?pi+random()*pi:(random()-.5)*3.6;
@@ -1726,7 +1949,8 @@ function onStrike(e){
  }
  if(type==='evade')fx.push({type:'word',x,y:y-85,age:0,life:.47,text:'闪避',color:'#395b64'});
  if(['land','dash'].includes(type))motes(x,Y+(e.z||0)-2,12,1,type==='dash'?290:137,'dust');
- if(type==='special'){seal=i?'绯雨三叠':'墨断长江';sealAt=clock;splash=1;jolt=6}
+ if(type==='special'){ultimateStart(e);seal='';jolt=4}
+ ultimateEvent(e);
  if(type==='ko') {glint=.23;jolt=14}
 }
 function updateFX(dt){
@@ -1739,7 +1963,7 @@ function tick(dt){
  if(dialog)return;
  clock+=dt;
  if(screen==='title')return;
- phase+=dt;updateFX(dt);
+ phase+=dt;updateFX(dt);ultimateUpdate();
  if(screen==='intro'){
   if(phase>(mode==='train'?.9:1.52)){screen='fight';phase=0;audio.play('slash',.8)}
   return
@@ -1888,17 +2112,19 @@ function render(){
  // Enlarge only the backdrop: preserve its aspect ratio, leave the actors fixed.
  drawStageBackdrop(ctx,scenes[stage+1],stage);
  inkWeather(ctx,stage,clock);
+ ultimateWash();
  ctx.save();ctx.translate(-pan*zoom,Y);ctx.scale(zoom,zoom);ctx.translate(0,-Y);
  // Keep the painted floor unobstructed; depth is conveyed by foot position and draw order.
  if(splash>0){ctx.fillStyle='rgba(28,22,20,'+splash*.45+')';ctx.fillRect(0,0,WORLD,H)}
  for(const ghost of ghosts){
   ctx.save();ctx.globalAlpha=.25*cap(1-(clock-ghost.t)/.15);inkFighter(ctx,ghost.f,ghost.t,Y+ghost.f.z,true);ctx.restore()
  }
+ ultimateBehind();
  const drawOrder=[...sim.fighters].sort((a,b)=>a.z-b.z||a.i-b.i);
  for(const f of drawOrder)inkFighter(ctx,f,clock,Y+f.z)
- floating();ctx.restore();
+ ultimateFront();floating();ctx.restore();
  if(glint){ctx.fillStyle='rgba(255,237,188,'+glint+')';ctx.fillRect(0,0,W,H)}
- ctx.restore();hud();
+ ctx.restore();hud();ultimateTitle();
  if(screen==='intro')banner(mode==='train'?'练习场':places[stage],mode==='train'?'剑气常满':'第'+(labels[round-1]||round)+'局',phase,mode==='train'?.9:1.52);
  if(screen==='fight'&&phase<.55&&mode!=='train')banner('开战','',phase,.55);
  if(screen==='fight'&&seal&&clock-sealAt<.95){
