@@ -43,11 +43,17 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-l
 #home .minor:before,#home .minor:after{content:"";width:53px;height:2px;background:linear-gradient(90deg,transparent,var(--ink))}#home .minor:after{transform:rotate(180deg)}
 #battletools{top:auto;bottom:18px;gap:17px;right:30px}
 #battletools .orb{height:49px;width:49px}
+#drill{font:700 25px var(--kai);height:49px;color:#ffedcf;background:#221d18e8;border:1px solid #e3ca9c;border-radius:5px;gap:11px;padding:0 15px}
+#drill:hover{background:#802219}
+#drill span{color:#edd197}
+.touch #drill{font-size:30px;height:65px}
 #keys{position:absolute;bottom:0;width:100%;height:82px;display:flex;align-items:center;justify-content:center;gap:32px;background:linear-gradient(transparent,#1c1815ce 47%,#181514e8);padding:8px 124px 0 0;color:var(--paper);font-size:26px;text-shadow:0 1px 3px black}
 #keys div{display:flex;align-items:center;gap:8px}
 kbd{display:inline-flex;height:33px;min-width:34px;padding:1px 7px;justify-content:center;align-items:center;font:bold 19px Georgia,var(--sans);border:1.4px solid;border-radius:5px;box-shadow:0 2px 0 #746a5e88;letter-spacing:1px}
 #keys kbd{background:#1c171460;border-color:#f5e5c788}
 #keys .live{color:#1e1511;background:#f3d593;text-shadow:none}#keys .label{color:#f5c084}
+#keys.training{padding-right:354px;gap:23px}
+#keys .spent,#touchpad button.spent{opacity:.56}
 #cover{position:absolute;inset:0;display:grid;place-items:center;background:#130f0b99;backdrop-filter:blur(4px);animation:fade .18s}
 @keyframes fade{from{opacity:0}}
 .panel{position:relative;text-align:center;display:flex;align-items:center;flex-direction:column;justify-content:center;background-color:#f6ead6;background-image:var(--grain),radial-gradient(ellipse at 50% 30%,#fcf3e3,#e7d5b7);padding:58px 74px 52px;box-shadow:0 12px 65px #10090466,0 0 0 1px #573829,0 0 0 6px #e8d6b9,0 0 0 8px #6d4d39;min-width:594px}
@@ -71,16 +77,18 @@ h2:before,h2:after{content:"";width:65px;height:2px;background:linear-gradient(9
 .tile.selected,.tile:hover{color:var(--red)}
 .tile.selected img,.tile:hover img{outline:3px solid var(--red)}
 #options .stroke,#help .stroke{margin-top:27px}
-#help{padding:44px 80px 32px}
+#help{padding:37px 65px 30px}
 #help h2{margin-bottom:13px}
-table{border-collapse:collapse;font:bold 25px var(--kai);width:1000px}
+table{border-collapse:collapse;font:bold 26px/1.2 var(--kai);width:1220px}
+#help :is(th,td):not(:last-child){white-space:nowrap}
 td,th{padding:8px 10px;border-bottom:1px solid #73583f42}
-th{font-size:28px;color:#8e251b;background:#9b45200c}
+th{font-size:26px;color:#8e251b;background:#9b45200c}
 td:nth-child(1){font-size:26px}
 td:last-child,th:last-child{text-align:left}
 td:last-child{color:#614b39;font-weight:400}
 td kbd{margin:0 4px;border-color:#5745328c;background:#faefdba8}
-.helpnote{font:24px var(--kai);padding-top:18px;line-height:1.42;color:#7b3b27}
+.helpnote{font:24px var(--kai);padding-top:15px;line-height:1.43;color:#71402c}
+.helpnote b{color:#226256}
 #touchpad{position:absolute;inset:0;pointer-events:none}
 #touchpad button{position:absolute;width:110px;height:110px;border-radius:50%;border:3px solid #fff1d5ab;background:#16171799;color:#fff3d6;font:49px var(--script);pointer-events:auto;box-shadow:0 1px 9px #0002}
 #touchpad button.active{background:#9d241cda}
@@ -243,7 +251,7 @@ window.inkBoot=(function(){
 <section id="help" class="panel" hidden>
 <h2>招式谱</h2>
 <table><thead><tr><th>招式</th><th>沈砚 · 1P</th><th>绯月 · 2P</th><th>用法</th></tr></thead><tbody id="moves"></tbody></table>
-<div class="helpnote">二号玩家也可用小键盘 1、2、3、4、5，依次为轻击、重击、格挡、闪避、必杀。<br>每局 75 秒，时间到时气血多者胜。先赢两局即获胜。按 Esc 暂停。</div>
+<div class="helpnote" id="notes"></div>
 <button class="stroke primary" data-act="back">返回</button>
 </section>
 </div>
@@ -535,7 +543,7 @@ function leg(hip,foot,b,far) {
  path('M-10 4 Q14 8 30 3 Q28 9 16 9 L-9 8Z',b?'#c29977':'#827565');
  path('M5-6 L13-3 L3 1 L9-3 L1-4Z M15-2 L24 1 L19 1Z','#9f897a');end()
 }
-function bladeAt(hand,ang,b,flash,T,wind) {
+function bladeAt(hand,ang,b,flash,windup) {
  start(...hand,ang);
  const steel=g(14,-5,14,5,'#474542','#aaa498','#fff8df','#958575');
  path('M12-5 L137-3 L157 0 L136 3 L12 5Z',steel,1.4,ink);
@@ -545,7 +553,16 @@ function bladeAt(hand,ang,b,flash,T,wind) {
  path('M-31-3 L14-4 L14 4 L-31 3Z',ink,1);
  path('M16 0 Q22-7 12-18 L8-16 L10-6 L6 0 L9 6 L8 16 L13 17 Q21 10 16 0Z',g(9,-8,16,8,'#695034',gold,'#947146'),1.8);
  path('M-29-3 L-26 3 L-21-3 L-17 3 L-12-3 M-3-3 L4 3 L8-3 M12-14 L14-6 L10 1 L13 6 L11 13',null,1,gold);
- if(flash>0) {
+ if(windup>0) {
+  // 重击抬手时金光由剑根移向剑尖。出刀后立即熄灭，便于分辨闪避时机。
+  start(40+100*windup,0,-ang+.18);
+  const r=18+26*windup,halo=c.createRadialGradient(0,0,0,0,0,r);
+  halo.addColorStop(0,'#fff8ca');halo.addColorStop(.25,'#ffd259de');
+  halo.addColorStop(.6,'#e25f1e66');halo.addColorStop(1,'#e0591000');
+  dot(0,0,r,halo);c.scale(.5+windup,.5+windup);
+  path('M-31 0 L-4-3 L0-22 L3-3 L32 0 L3 3 L0 23 L-3 3Z','#fffbe1',1.1,'#b45e13');
+  end()
+ }else if(flash>0) {
   c.globalAlpha*=min(1,flash);path('M0-1 L132-3 L135-12 L138-2 L171-1 L138 1 L135 13 L132 1Z','#fff9df')
  }
  end()
@@ -700,7 +717,8 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
   path('M-17-9 L-8-5 L7 11 L-9 4 L-18 0Z',paper,1)
  }
  end();
- bladeAt(hand,p.blade,b,f.parry?1:swing?.heavy?.9:.08,T,wind);
+ const windup=f.state==='heavy'&&f.age>=4&&f.age<17?(f.age-3)/14:0;
+ bladeAt(hand,p.blade,b,f.parry?1:swing?.heavy?.9:.08,windup);
  arm(at(-9,65),hand,b,false,true,0,wind,T);
  end()
 }
@@ -891,32 +909,47 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
   };
 })();
 
-// 墨决 · Combat clock and move data use integer frames at 60 Hz.
+// 墨决 · 一秒 60 个逻辑帧。双方和电脑都走同一套输入、体力与伤害规则。
 (() => {
   'use strict';
   const LEFT = 110, RIGHT = 1690, FPS = 60;
   const DEPTH_MIN=-130, DEPTH_MAX=50;
+  // 常用数值集中在这里。体力和施放必杀用的剑气相互独立。
+  const rules = Object.freeze({
+    hp: 120, stamina: 100, roundSeconds: 75,
+    heavyCost: 25, dodgeCost: 20, guardPerSecond: 5, guardMinimum: 10,
+    blockCost: 10, blockFinalCost: 16, breakCost: 30, chipHeavy: 12,
+    regenPerSecond: 26, regenDelay: 24, breakLock: 60,
+    parryFrames: 5, parryRefund: 20, dodgeRefund: 10,
+    punishBonus: 3, interruptBonus: 2
+  });
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const toward = (v, target, rate) => v + clamp(target - v, -rate, rate);
   const keys = ['left', 'right', 'guard', 'dash', 'light', 'heavy', 'special'];
-  // Each active interval is half-open. The last column gives knockback in pixels/s.
+  // windows 包含起始帧，不包含结束帧。reach 是横向攻击距离，force 是击退初速度。
   const moves = {
     light: [
       { length: 20, windows: [[6,11]], reach: 266, damage: 5, stun: 17, force: 178 },
-      { length: 23, windows: [[7,13]], reach: 264, damage: 5, stun: 20, force: 214 },
-      { length: 30, windows: [[10,17]], reach: 287, damage: 8, stun: 31, force: 515 }
+      { length: 23, windows: [[7,13]], reach: 264, damage: 6, stun: 20, force: 214 },
+      { length: 30, windows: [[10,17]], reach: 287, damage: 9, stun: 31, force: 515 }
     ],
-    heavy:   { length: 42, windows: [[17,26]], reach: 294, damage: 13, stun: 39, force: 655 },
-    special: { length: 61, windows: [[11,17],[24,30],[38,46]], reach: 288 }
+    heavy:   { length: 44, windows: [[17,25]], reach: 294, damage: 16, stun: 39, force: 655 },
+    special: { length: 61, windows: [[11,17],[24,30],[38,46]], reach: 288, damage: [7,8,15] }
   };
   const tactics = {
-    easy:   { delay: 17, react: .22, combo: .33, attack: .47, chase: .62, jump: .10, super: .42 },
-    normal: { delay: 10, react: .47, combo: .67, attack: .63, chase: .77, jump: .15, super: .66 },
-    hard:   { delay:  6, react: .73, combo: .91, attack: .78, chase: .91, jump: .18, super: .86 }
+    easy:   { delay: 17, react: .22, combo: .33, attack: .47, chase: .62, super: .42, adapt: 0,   anticipate: 0 },
+    normal: { delay: 11, react: .43, combo: .67, attack: .63, chase: .77, super: .66, adapt: .11, anticipate: .58 },
+    hard:   { delay:  6, react: .73, combo: .91, attack: .78, chase: .91, super: .86, adapt: .16, anticipate: .74 }
   };
   const isMove = f => !!moves[f.state];
   const moveOf = f => f.state === 'light' ? moves.light[f.chain-1] : moves[f.state];
   const addQi = (f, n) => { f.qi = clamp(f.qi + n, 0, 100); };
+  // 精确到 1/60 点，避免累计小数让恰好 25 点的重击按不出来。
+  function stamina(f, amount) {
+    f.stamina = Math.round(clamp(f.stamina + amount, 0, rules.stamina) * FPS) / FPS;
+    if (amount < 0) f.regenWait = rules.regenDelay;
+  }
+  const canGuard = f => !f.guardLock && (f.state === 'guard' || f.stamina >= rules.guardMinimum);
 
   function enter(f, state, duration = 0) {
     f.state = state;
@@ -929,28 +962,30 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
     f.contact = 0;
     f.evaded = 0;
     f.dodgeZ = 0;
+    f.parried = false;
   }
   function fighter(i) {
     const f = {
       i, x: i ? 1200 : 600, y: 0, z: 0, vz: 0, dz: 0, vx: 0, vy: 0, face: i ? -1 : 1,
-      hp: 100, qi: 30, combo: 0, comboTime: 0, airUsed: false,
+      hp: rules.hp, qi: 30, combo: 0, comboTime: 0, comboDamage: 0, airUsed: false,
+      stamina: rules.stamina, regenWait: 0, guardLock: 0, denied: 0, required: 0, restore: 0,
       dashCD: 0, parryCD: 0, blockStun: 0, recoil: 0, safety: 0,
-      held: {}, buf: {}, tap: {}, dashDir: 0, lowInput: false
+      held: {}, buf: {}, dashDir: 0, dashDepth: 0
     };
     enter(f, 'idle');
     return f;
   }
-  function sample(f, input, frame) {
+  function sample(f, input) {
     const dir = Number(!!input.right) - Number(!!input.left);
     for (const k of keys) {
       if (input[k] && !f.held[k]) {
-        if (k === 'left' || k === 'right') {
-          f.tap[k] = frame;
-        } else {
+        if (k !== 'left' && k !== 'right') {
           const chain = k === 'light' && f.state === 'light' && f.chain < 3;
-          f.buf[k] = k === 'guard' ? 5 : chain ? 15 : 9;
-          if (k === 'dash') f.dashDir = dir;
-          if (k === 'light' || k === 'heavy') f.lowInput = false;
+          f.buf[k] = k === 'guard' ? 5 : chain ? 15 : k === 'dash' ? 8 : 9;
+          if (k === 'dash') {
+            f.dashDir = dir;
+            f.dashDepth = Number(!!input.front)-Number(!!input.back);
+          }
         }
       }
       f.held[k] = !!input[k];
@@ -961,8 +996,11 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
   }
   function spendFrame(f) {
     for (const k in f.buf) if (f.buf[k] > 0) --f.buf[k];
-    for (const k of ['dashCD','parryCD','blockStun','safety']) if (f[k]) --f[k];
-    if (f.comboTime > 0 && !--f.comboTime) f.combo = 0;
+    for (const k of ['dashCD','parryCD','blockStun','safety','denied','guardLock','restore']) if (f[k]) --f[k];
+    if (f.regenWait > 0) --f.regenWait;
+    else if (f.state === 'idle' || f.state === 'run') stamina(f, rules.regenPerSecond / FPS);
+    if (f.stamina >= f.required) f.denied = 0;
+    if (f.comboTime > 0 && !--f.comboTime) f.combo = f.comboDamage = 0;
   }
   function advance(f) {
     f.t = ++f.age / FPS;
@@ -991,6 +1029,7 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
   }
 
   class InkFight {
+    static get rules() { return rules; }
     constructor({mode = 'cpu', difficulty = 'normal', onEvent, random} = {}) {
       this.mode = mode;
       this.difficulty = difficulty;
@@ -1000,11 +1039,12 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
     }
     newRound() {
       this.fighters = [fighter(0), fighter(1)];
-      this.timeLeft = 75;
+      this.timeLeft = rules.roundSeconds;
       this.frame = this.freeze = this.stopFrames = this.remainder = 0;
       this.finished = false;
       this.winner = -1;
-      this.cpu = { wait: 38, intent: {}, rest: 0 };
+      this.cpu = { wait: 38, intent: {}, rest: 0, opener: '', repeats: 0, seenAt: 0 };
+      this.drillReady = 0;
       return this;
     }
     emit(type, f, payload) {
@@ -1024,9 +1064,10 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
     tick(p1,p2) {
       const [a,b] = this.fighters;
       if (!this.finished) {
-        sample(a,p1,this.frame);
+        sample(a,p1);
         if (this.mode === 'cpu') p2 = this.stopFrames ? this.cpu.intent : this.think(b,a);
-        sample(b,p2,this.frame);
+        if (this.mode === 'train' && this.drill) p2 = this.practice(b,a);
+        sample(b,p2);
       }
       if (this.stopFrames) {
         this.freeze = --this.stopFrames / FPS;
@@ -1050,7 +1091,7 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
         return;
       }
       ++this.frame;
-      if (this.mode !== 'train') this.timeLeft = Math.max(0, 75 - this.frame / FPS);
+      if (this.mode !== 'train') this.timeLeft = Math.max(0, rules.roundSeconds - this.frame / FPS);
       faceOpponent(a,b);
       faceOpponent(b,a);
       this.act(a,b);
@@ -1066,10 +1107,14 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
       faceOpponent(b,a);
       // Snapshot both swings so a simultaneous exchange cannot favour player one.
       const left = this.contact(a,b), right = this.contact(b,a);
-      if (left) this.resolve(a,b,left);
-      if (right) this.resolve(b,a,right);
+      if (left) this.resolve(a,b,left,!!right);
+      if (right) this.resolve(b,a,right,!!left);
       for (const f of this.fighters) spendFrame(f);
-      if (!a.hp || !b.hp || !this.timeLeft) this.finish();
+      if (this.mode === 'train') {
+        for (const f of this.fighters) {
+          if ((!f.restore || !f.hp) && f.state !== 'hit') f.hp = rules.hp;
+        }
+      } else if (!a.hp || !b.hp || !this.timeLeft) this.finish();
     }
     finish() {
       this.finished = true;
@@ -1083,8 +1128,69 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
       }
       this.emit('ko', this.fighters[this.winner === 0 ? 1 : 0], {winner:this.winner, timeout:!this.timeLeft});
     }
+    // 体力不够只拒绝当次输入。不会吞掉走位，也不会在回满后自动出招。
+    pay(f,cost) {
+      if (f.stamina >= cost) {
+        stamina(f,-cost);
+        f.denied = 0;
+        return true;
+      }
+      if (!f.denied || cost !== f.required) {
+        f.denied = 25;
+        f.required = cost;
+        this.emit('tired',f,{cost});
+      }
+      return false;
+    }
+    exhaust(f) {
+      f.guardLock = rules.breakLock;
+      f.blockStun = f.buf.guard = 0;
+      if (f.state === 'guard') enter(f,'idle');
+      this.emit('exhaust',f,{});
+    }
+    guard(f) {
+      if (f.state !== 'guard') {
+        enter(f,'guard');
+        f.parry = !!f.buf.guard && !f.parryCD;
+        if (f.parry) f.parryCD = 29;
+      }
+      f.buf.guard = 0;
+      f.vx = 0;
+      if (f.age >= rules.parryFrames) f.parry = false;
+      if (!f.parry) {
+        stamina(f,-rules.guardPerSecond / FPS);
+        if (!f.stamina) this.exhaust(f);
+      }
+    }
+    dodge(f) {
+      if (!f.buf.dash || f.dashCD || f.blockStun) return false;
+      f.buf.dash = 0;
+      if (!this.pay(f,rules.dodgeCost)) return false;
+      enter(f,'dash',15);
+      // 保留停顿期间点按的方向。原地按闪避默认后撤。
+      const depth = f.dashDepth || f.dz;
+      const side = f.dashDir || f.dir || (depth ? 0 : -f.face);
+      f.vx = side * (depth ? 700 : 900);
+      f.vz = f.dodgeZ = depth * (side ? 570 : 760);
+      f.safety = 0;
+      f.dashCD = 36;
+      f.buf.guard = f.buf.light = f.buf.heavy = 0;
+      this.emit('dash',f,{dir:Math.sign(f.vx)||f.face});
+      return true;
+    }
     attack(f,o,kind,chain=1) {
+      if (kind === 'heavy') {
+        f.buf.heavy = 0;
+        if (!this.pay(f,rules.heavyCost)) return false;
+      }
       const data = kind === 'light' ? moves.light[chain-1] : moves[kind];
+      // 电脑只记住已打出的起手式。连段的第二、三刀不会算成新的起手。
+      if (this.mode === 'cpu' && !f.i && chain === 1) {
+        const c = this.cpu;
+        c.repeats = c.opener === kind && this.frame-c.seenAt < FPS*4 ? Math.min(3,c.repeats+1) : 0;
+        c.opener = kind;
+        c.seenAt = this.frame;
+      }
       enter(f,kind,data.length);
       f.chain = chain;
       if (Math.abs(o.x-f.x) > 2) f.face = Math.sign(o.x-f.x);
@@ -1097,6 +1203,7 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
         this.stop(36); // shared cinematic pause; the combat clock and hit windows do not advance
         this.emit('special',f,{kind});
       }
+      return true;
     }
     act(f,o) {
       const b = f.buf, h = f.held;
@@ -1119,40 +1226,31 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
       }
       if (f.state === 'light' && !f.airAttack && f.chain < 3) {
         const cancel = f.age >= (f.chain === 1 ? 12 : 14);
-        if (cancel && f.connected && b.special && f.qi >= 100)
-          this.attack(f,o,'special');
-        else if (cancel && b.heavy && (f.connected || f.blocked))
-          this.attack(f,o,'heavy');
-        else if (cancel && (b.light || h.light))
-          this.attack(f,o,'light',f.chain+1);
+        if (cancel) {
+          const touched = f.connected || f.blocked;
+          if (touched && this.dodge(f)) return;
+          if (f.connected && b.special && f.qi >= 100) this.attack(f,o,'special');
+          else {
+            const changed = touched && b.heavy && this.attack(f,o,'heavy');
+            if (!changed && (b.light || h.light)) this.attack(f,o,'light',f.chain+1);
+          }
+        }
       }
       if (!isMove(f)) {
         if (f.y > 0) {
           // Only attack knockback can lift a fighter; no player air actions.
           f.vx *= .9;return;
-        } else if (f.blockStun || h.guard || b.guard || (f.parry && f.age < 6)) {
-          if (f.state !== 'guard') {
-            enter(f,'guard');
-            f.parry = !!b.guard && !f.parryCD;
-            if (f.parry) f.parryCD = 29;
-          }
+        }
+        if (this.dodge(f)) return;
+        if (f.blockStun || h.guard || b.guard || (f.parry && f.age < rules.parryFrames)) {
+          if (canGuard(f)) { this.guard(f); return; }
+          if (b.guard && !f.guardLock) this.pay(f,rules.guardMinimum);
           b.guard = 0;
-          if (f.age >= 6) f.parry = false;
-          f.vx = 0;
-          return;
-        } else if (b.special && f.qi >= 100) this.attack(f,o,'special');
-        else if (b.dash && !f.dashCD) {
-          enter(f,'dash',15);
-          const side=f.dir || (f.dz?0:-f.face);
-          f.vx=side*(f.dz?700:900);
-          f.vz=f.dodgeZ=f.dz*(side?570:760);
-          f.safety=0;
-          f.dashCD=43;
-          b.dash=0;
-          this.emit('dash',f,{dir:Math.sign(f.vx)||f.face});
-          return;
-        } else if (b.heavy || b.light) this.attack(f,o,b.heavy ? 'heavy' : 'light');
-        else {
+        }
+        if (b.special && f.qi >= 100) this.attack(f,o,'special');
+        else if (b.heavy) this.attack(f,o,'heavy');
+        if (!isMove(f) && b.light) this.attack(f,o,'light');
+        if (!isMove(f)) {
           const state = f.dir || f.dz ? 'run' : 'idle';
           if (f.state !== state) enter(f,state);
           const pace = f.dir === f.face ? 455 : 346;
@@ -1180,7 +1278,10 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
         f.vx=f.face*travel;
       } else {
         const speed = f.state === 'heavy' ? 505 : [206,245,393][f.chain-1];
-        f.vx = delta >= -4 && delta < 6 ? speed * f.face * (f.low ? .78 : 1) : 0;
+        // 只限制出招自带的突进。移动和闪避仍可穿过对手。
+        const gap = (o.x-f.x)*f.face;
+        const forward = gap >= 0 ? Math.min(speed, Math.max(0,(gap-64)*FPS)) : speed;
+        f.vx = delta >= -4 && delta < 6 ? forward * f.face : 0;
       }
       if (delta === 0)
         this.emit(f.state === 'heavy' || special && f.strike === 3 ? 'heavy' : 'slash',
@@ -1193,7 +1294,13 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
       const low = f.low, air = f.airAttack, special = kind === 'special', heavy = kind === 'heavy';
       if(Math.abs(o.z-f.z)>(special?120:heavy?85:48))return;
       if(heavy&&o.state==='dash'&&o.age<=11){
-        if(f.evaded!==f.strike){f.evaded=f.strike;this.emit('evade',o,{x:o.x,z:o.z,y:o.y+100})}
+        // 一刀只能判定一次。闪过刀锋后，同一挥击的后续帧不能再命中。
+        f.evaded=f.contact=f.strike;
+        stamina(o,rules.dodgeRefund);
+        addQi(o,8);
+        o.frames=Math.min(o.frames,o.age+5);
+        this.stop(3);
+        this.emit('evade',o,{x:o.x,z:o.z,y:o.y+100});
         return;
       }
       const base = f.y + (low ? 16 : air ? -18 : special || heavy ? 34 : f.chain===1 ? 143 : 74);
@@ -1201,57 +1308,91 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
       const head = o.y + (o.state === 'crouch' || o.low ? 135 : 243);
       if (top < o.y + 8 || base > head) return;
       const final = special ? f.strike === 3 : heavy || f.chain === 3;
+      const missedHeavy = o.state === 'heavy' && (o.evaded || o.age >= moves.heavy.windows[0][1]);
+      const interrupt = o.state === 'heavy' && o.age < moves.heavy.windows[0][0];
+      const punish = o.parried || missedHeavy;
+      const bonus = special ? 0 : punish ? rules.punishBonus : interrupt ? rules.interruptBonus : 0;
       f.contact = f.strike;
       return {
         kind, chain:f.chain, strike:f.strike, face:f.face, target:o.i, final,
         x:o.x-f.face*36, z:o.z, y:(Math.max(base,o.y+8)+Math.min(top,head))*.5,
-        damage: special ? (final ? 13 : 6) : m.damage,
+        damage: special ? m.damage[f.strike-1] : m.damage + bonus,
+        bonus, counter: bonus ? (punish ? '反击' : '破招') : '',
         force: special ? (final ? 830 : 195) : m.force,
         stun: special ? (final ? 44 : 21) : m.stun
       };
     }
-    resolve(f,o,hit) {
+    resolve(f,o,hit,trade=false) {
       const {face,final,kind} = hit;
       const superMove = kind === 'special';
-      const guardBreak=kind==='heavy' && o.state==='guard' && o.face===-face;
-      if (!guardBreak && o.state === 'guard' && o.face === -face) {
-        if (o.parry) {
+      const guarded = o.state === 'guard' && o.face === -face;
+      let guardBreak=false, exhausted=false;
+      if (guarded) {
+        if (o.parry && kind !== 'heavy') {
           o.parry = false;
           addQi(o,22);
+          stamina(o,rules.parryRefund);
+          o.regenWait = 0;
           enter(f,'hit',28);
-          f.safety = f.combo = f.comboTime = 0;
+          f.parried = true;
+          f.safety = f.combo = f.comboTime = f.comboDamage = 0;
           f.vx = -face * 380;
           this.stop(8);
           this.emit('parry',f,{...hit,damage:0});
-        } else {
-          const chip = 0; // A successful guard blocks all light/special damage.
-          o.hp = Math.max(0,o.hp-chip);
-          o.blockStun = final ? 14 : 10;
+          return;
+        }
+        const cost = kind === 'heavy' ? rules.breakCost : final ? rules.blockFinalCost : rules.blockCost;
+        const covered = o.stamina >= cost;
+        stamina(o,-cost);
+        exhausted = !o.stamina;
+        guardBreak = kind === 'heavy' || !covered;
+        if (exhausted) this.exhaust(o);
+        if (!guardBreak) {
+          if (!exhausted) o.blockStun = final ? 14 : 10;
           o.recoil = face * (final ? 435 : 208);
           f.blocked = true;
           addQi(o,5);
-          if (!superMove) addQi(f,final ? 10 : 5);
+          if (!superMove) addQi(f,final ? 7 : 4);
           this.stop(final ? 5 : 3);
-          this.emit('block',f,{...hit,damage:chip});
+          this.emit('block',f,{...hit,damage:0,exhausted});
+          return;
         }
-        return;
+        // 有足够体力时，硬接重击仍会破防倒地，但能减轻伤害。
+        if (covered) hit.damage = Math.min(hit.damage,rules.chipHeavy);
       }
-      f.connected = true;
-      f.combo = o.state === 'hit' ? f.combo+1 : 1;
-      f.comboTime = 54;
-      o.combo = o.comboTime = 0;
+      // 同帧对刀都算一次独立命中。两人都已受击，都不能再取消接招。
+      f.connected = !trade;
+      const chained = !trade && o.state === 'hit' && !o.parried && f.combo > 0;
+      f.combo = chained ? f.combo+1 : 1;
+      f.comboDamage = (chained ? f.comboDamage : 0) + Math.min(o.hp,hit.damage);
+      f.comboTime = 64;
+      if (!trade) o.combo = o.comboTime = o.comboDamage = 0;
       o.hp = Math.max(0,o.hp-hit.damage);
+      o.restore = 96;
       if (!superMove) addQi(f,kind === 'heavy' ? 17 : final ? 12 : 8);
       addQi(o,final ? 13 : 8);
-      enter(o,'hit',hit.stun);
+      enter(o,'hit',hit.stun + (guardBreak && !final ? 5 : 0));
       o.down = final;
       o.face = -face;
       o.vx = face * hit.force;
       o.recoil = o.blockStun = 0;
       if (final) o.vy = Math.max(o.vy,superMove ? 484 : 364);
       else if (o.y) o.vy = Math.min(130, Math.max(50,o.vy));
-      this.stop(!o.hp ? 9 : final ? 6 : 4);
-      this.emit('hit',f,{...hit,combo:f.combo,guardBreak});
+      this.stop(!o.hp ? 10 : guardBreak || kind === 'heavy' ? 8 : final ? 6 : hit.bonus ? 5 : 4);
+      this.emit('hit',f,{...hit,combo:f.combo,comboDamage:f.comboDamage,guardBreak,exhausted});
+    }
+    // 陪练也逐帧按键，便于在相同规则下练习弹反、破防与闪避。
+    practice(f,o) {
+      if (this.drill === 'guard') return {guard:true};
+      if (this.stopFrames || f.frames || o.down || this.frame < this.drillReady) return {};
+      const input = {};
+      if (Math.abs(o.z-f.z)>24) input[o.z>f.z?'front':'back']=true;
+      if (Math.abs(o.x-f.x)>222) input[o.x>f.x?'right':'left']=true;
+      if (input.front || input.back || input.left || input.right) return input;
+      if (this.drill==='heavy' && f.stamina < rules.heavyCost) return {};
+      input[this.drill]=true;
+      this.drillReady=this.frame+(this.drill==='heavy'?104:72);
+      return input;
     }
     think(f,o) {
       const cpu = this.cpu, p = tactics[this.difficulty] || tactics.normal;
@@ -1264,14 +1405,19 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
       const forward = f.x < o.x ? 'right' : 'left';
       const away = f.x < o.x ? 'left' : 'right';
       const depthGap=o.z-f.z;
-      const threat = isMove(o) && o.age < moveOf(o).windows.at(-1)[1] && !o.contact;
+      const threat = isMove(o) && o.age < moveOf(o).windows.at(-1)[1] && (!o.contact || o.state==='special');
+      const predict = p.adapt > 0 && cpu.repeats >= 1 && this.frame-cpu.seenAt < FPS*3;
+      const watchLight = predict && cpu.opener==='light';
+      const hasDodge = !f.dashCD && f.stamina >= rules.dodgeCost;
+      const hasHeavy = f.stamina >= rules.heavyCost;
       if (f.state === 'hit' && f.age < f.frames-6 || f.state === 'dash') {
         cpu.wait = 4;
         return input;
       }
       if (isMove(f) && f.age < f.frames-4) {
-        if (f.state === 'light' && f.chain < 3 && dist < 249 && roll() < p.combo) {
-          if (f.connected && f.qi >= 100 && roll() < p.super) input.special = true;
+        if (f.state === 'light' && f.chain < 3 && dist < 283 && roll() < p.combo) {
+          if (f.blocked && hasHeavy && roll() < p.attack) input.heavy = true;
+          else if (f.connected && f.qi >= 100 && roll() < p.super) input.special = true;
           else input.light = true;
         }
         cpu.wait = Math.min(cpu.wait, f.frames-f.age);
@@ -1283,14 +1429,30 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
         cpu.wait=6;return input;
       }
       if (f.y > 0) {cpu.wait=6;return input;}
-      if (threat && dist < (o.state === 'special' ? 488 : 304) && roll() < p.react) {
+      // 先抓弹反和重击落空的空当。体力低时用轻击，避免空耗输入。
+      if (!o.down && (o.parried || (o.state==='heavy' && (o.evaded || o.age>=25)))
+          && dist<277 && roll()<p.attack) {
+        input.light=true;
+        cpu.rest=33;
+        cpu.wait=8;
+        return input;
+      }
+      if (threat && dist < (o.state === 'special' ? 488 : 312) && roll() < p.react+(predict ? p.adapt : 0)) {
         if(o.state==='heavy'){
+          if(o.age<9 && dist<248 && roll()<p.react){input.light=true;cpu.wait=9;return input;}
           if(o.age<9){cpu.wait=4;return input;}
           input[away]=true;
-          if(!f.dashCD)input.dash=true;
-          else input[depthGap>0?'back':'front']=true;
-        }else input.guard=true;
-        cpu.wait = o.state === 'special' ? 39 : 14;
+          if(hasDodge)input.dash=true;
+          else input[f.z>-40?'back':'front']=true;
+        }else if(canGuard(f)) input.guard=true;
+        else input[away]=true;
+        cpu.wait = o.state === 'special' ? 43 : 10;
+        return input;
+      }
+      if (watchLight && !isMove(o) && !o.down && dist < 284 && canGuard(f)
+          && f.stamina>27 && roll()<p.react*p.anticipate) {
+        input.guard=true;
+        cpu.wait=7;
         return input;
       }
       if (o.down || cpu.rest) {
@@ -1306,14 +1468,13 @@ window.inkFighter=function(ctx,f,T,floor=790,ghost=false){
         if (dist > 500 || roll() < p.chase) {
           input[forward] = true;
           // Advance normally; reserve dodge for incoming heavy attacks.
-        } else input.guard = roll() < .3;
+        } else input.guard = canGuard(f) && roll() < .3;
       } else if (roll() < p.attack) {
-        const heavy = dist > 231 || roll() < (o.state === 'guard' ? .70 : .32);
+        const heavy = hasHeavy && (o.state === 'guard' ? roll()<.78 : !watchLight && roll()<.31);
         input[heavy ? 'heavy' : 'light'] = true;
-        // No crouch or low-attack input.
         cpu.rest = (heavy ? 48 : 35) + p.delay + Math.floor(roll()*17);
         cpu.wait = 9;
-      } else if (roll() < .57) input.guard = true;
+      } else if (canGuard(f) && f.stamina>24 && roll() < .57) input.guard = true;
       else input[away] = true;
       return input;
     }
@@ -1586,6 +1747,9 @@ const pi=Math.PI,tau=pi*2,{cos,sin,max,min,abs,random}=Math,cap=n=>min(1,max(0,n
 const calli='"STXingkai","华文行楷",KaiTi,"Kaiti SC",STKaiti,serif',kai='KaiTi,"Kaiti SC",STKaiti,serif';
 const names=['沈砚','绯月'],places=['落日渡','听竹涧','寒梅关'],levels=['初试','侠客','宗师'],diffs=['easy','normal','hard'];
 const settings={difficulty:1,place:0,sound:1,shake:1};
+const rules=InkFight.rules;
+const drills=[['','站立'],['guard','格挡'],['light','轻击'],['heavy','重击']];
+let drillIndex=0;
 try{const saved=JSON.parse(localStorage.getItem('ink.duel.1'));for(const k in settings) if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<=({difficulty:2,place:3,sound:1,shake:1}[k]))settings[k]=saved[k]}catch{}
 function resize(){
  const r=min(innerWidth/W,innerHeight/H);
@@ -1669,7 +1833,7 @@ const icons={
 const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[n]+'" '+(n==='pause'?'stroke-width="4"':'')+'/></svg>';
 const iconButton=(n,title)=>'<button data-act="'+n+'" class="orb" aria-label="'+title+'" title="'+title+'">'+icon(n)+'</button>';
 $('tools').innerHTML=iconButton('on','声音')+iconButton('settings','设置')+(document.fullscreenEnabled?iconButton('full','全屏 · F'):'');
-$('battletools').innerHTML=iconButton('on','声音')+iconButton('pause','暂停 · Esc');
+$('battletools').innerHTML='<button data-act="drill" id="drill" title="切换陪练并重置站位 · T" hidden></button>'+iconButton('on','声音')+iconButton('pause','暂停 · Esc');
 for(const panel of ['options','help','pause'])$(panel).insertAdjacentHTML('beforeend','<button data-act="back" class="close" aria-label="关闭">'+icon('back')+'</button>');
 for(const [key,opts] of Object.entries({difficulty:levels,place:['逐局轮换',...places],sound:['关','开'],shake:['关','开']})){
  $(key).insertAdjacentHTML('beforeend',opts.map((o,j)=>'<button data-act="choose" data-key="'+key+'" data-v="'+j+'" class="'+(key==='place'?'tile':'pick')+'">'+(key==='place'?'<img alt="" src="'+window.assets[j]+'">':'')+o+'</button>').join(''))
@@ -1689,18 +1853,20 @@ const binding=[
 let touch=matchMedia('(pointer:coarse)').matches;
 const keys=s=>s.split(' ').map(k=>'<kbd>'+k+'</kbd>').join('');
 $('moves').innerHTML=[
- ['横向移动','A D','← →','左右走位，可穿过对手'],
- ['纵深走位','W S','↑ ↓','前后走位可以躲开不同纵深的攻击'],
- ['轻击','J','7','长按打出三连，松开后再按可再攻'],
- ['重击','K','8','可直接破防，但会被及时闪避躲过'],
- ['格挡','L','9','仅防轻击与必杀，无法防重击；及时格挡可弹反'],
- ['闪避','U','0','可配合方向纵深或横向闪避，短暂无敌仅对重击有效'],
- ['必杀','I','−','剑气满时聚气御剑、三连斩，可被格挡']
+ ['横向移动','A D','← →','可以穿过对手。停手后，站立或走位都能回体'],
+ ['纵深走位','W S','↑ ↓','前后错开可避开剑锋，轻击的纵深范围最窄'],
+ ['轻击','J','7','不耗体力。长按三连，前两刀碰到对手后可接重击或闪避'],
+ ['重击','K','8','耗 '+rules.heavyCost+' 体力。剑锋闪金光后出手，破防削减 '+rules.breakCost+' 体力'],
+ ['格挡','L','9','能挡轻击和必杀。剑锋将至时按下可弹反，回 '+rules.parryRefund+' 体力'],
+ ['闪避','U','0','耗 '+rules.dodgeCost+' 体力。方向键控制闪避方向，闪过重击返还 '+rules.dodgeRefund+' 点'],
+ ['必杀','I','−','金色剑气蓄满可出三连斩，轻击前两刀命中后也能接必杀']
 ].map(([n,a,b,d])=>'<tr><td>'+n+'</td><td>'+keys(a)+'</td><td>'+keys(b)+'</td><td>'+d+'</td></tr>').join('');
+$('notes').innerHTML='<b>青色体力</b>　起防至少需 '+rules.guardMinimum+' 点。持续格挡每秒耗 '+rules.guardPerSecond+' 点，挡一刀另耗 '+rules.blockCost+' 点，末段另耗 '+rules.blockFinalCost+' 点。<br>格挡耗尽时会力竭。打断重击多造成 '+rules.interruptBonus+' 点伤害，弹反后或趁重击落空反击多造成 '+rules.punishBonus+' 点。<br>每局 '+rules.roundSeconds+' 秒，先胜两局取胜。Esc 暂停，练习场按 T 换陪练。二号玩家也可用小键盘 1 到 5。';
 for(const [n,x,y,s] of [['left',20,666,'←'],['right',232,666,'→'],['back',126,561,'↑'],['front',126,770,'↓'],['light',1234,762,'轻'],['heavy',1363,733,'重'],['guard',1480,673,'防'],['dash',1190,634,'闪'],['special',1331,586,'绝']]){
  $('touchpad').insertAdjacentHTML('beforeend','<button data-key="'+n+'" style="top:'+y+'px;left:'+x+'px">'+s+'</button>')
 }
 let mode='cpu',screen='title',dialog='',sim=null,match=[0,0],stage=-1,round=0,phase=0,clock=0,fx=[],ghosts=[],jolt=0,glint=0,splash=0,seal='',sealAt=0,damage=[0,0],playing=0;
+let spent=[0,0],keyHints=[];
 const pressed=new Set(), taps=new Set(), fingers=new Map();
 function clearInput(){pressed.clear();taps.clear();fingers.clear();all('#touchpad .active,#keys .live').forEach(el=>el.classList.remove('active','live'))}
 function input(){
@@ -1713,12 +1879,26 @@ function pad(){
  game.classList.toggle('touch',phone&&screen!=='title');
  $('touchpad').hidden=!phone||!!dialog||screen==='title'||screen==='outro';
  $('keys').hidden=phone||screen==='title';
+ $('drill').hidden=mode!=='train'||screen==='title';
+ if(!$('drill').hidden)$('drill').innerHTML='<span>'+(phone?'↻':'T')+'</span> 陪练 · '+drills[drillIndex][1];
  $('battletools').hidden=screen==='title';$('home').hidden=$('tools').hidden=screen!=='title';
 }
 function bar(){
  const map=mode==='pvp'?[['1P','WASD / J K L U I'],['2P','方向键 / 7 8 9 0 −'],['招式谱','H']]:
  [['移动','W A S D'],['轻击','J'],['重击','K'],['格挡','L'],['闪避','U'],['必杀','I']];
  $('keys').innerHTML=map.map(([title,str])=>'<div>'+(mode==='pvp'?'<span class="label">'+title+'</span><kbd>'+str+'</kbd>':keys(str)+title)+'</div>').join('')
+ $('keys').classList.toggle('training',mode==='train');
+ keyHints=['heavy','dash','guard'].map(name=>{
+  const key=binding.find(b=>b[0]===name)[1].slice(3);
+  return [$('touchpad').querySelector('[data-key="'+name+'"]'),all('#keys kbd').find(el=>el.textContent===key)].filter(Boolean);
+ });
+}
+function showCosts(){
+ if(mode==='pvp')return;
+ const f=sim.fighters[0];
+ const off=[f.stamina<rules.heavyCost,f.stamina<rules.dodgeCost||f.dashCD>0,
+  !!f.guardLock||f.state!=='guard'&&f.stamina<rules.guardMinimum];
+ keyHints.forEach((set,j)=>set.forEach(el=>el.classList.toggle('spent',off[j])));
 }
 function show(d=''){
  dialog=d;clearInput();$('cover').hidden=!d;
@@ -1739,21 +1919,38 @@ function change(k,v){
  }
 }
 const zoom=ZOOM;let pan=(WORLD-W/ZOOM)*.5;
+function clearRoundFX(){
+ phase=0;jolt=0;splash=0;glint=0;seal='';fx=[];ghosts=[];ultFX=[null,null];playing=0;
+ damage=[rules.hp,rules.hp];spent=[rules.stamina,rules.stamina];
+}
+function setDrill(){
+ sim.drill=drills[drillIndex][0];
+ sim.drillReady=40;
+ sim.fighters[0].qi=100;
+ if(sim.drill){
+  sim.fighters[0].x=790;
+  sim.fighters[1].x=1010;
+ }
+}
 function begin(){
  pan=(WORLD-W/ZOOM)*.5;
  round++;stage=settings.place?settings.place-1:(round-1)%3;
  upgrade(stage+1);
- phase=0;jolt=0;splash=0;glint=0;seal='';fx=[];ghosts=[];ultFX=[null,null];damage=[100,100];playing=0;
+ clearRoundFX();
  sim=new InkFight({mode,difficulty:diffs[settings.difficulty],onEvent:onStrike});
- if(mode==='train')sim.fighters[0].qi=100;
+ if(mode==='train')setDrill();
  prepareUltimateStage();
- screen='intro';clearInput();bar();show();audio.play('round')
+ screen='intro';clearInput();bar();showCosts();show();audio.play('round')
 }
 function start(kind){mode=kind;round=0;match=[0,0];begin()}
 function act(n,el){
  audio.unlock();
  switch(n){
- case 'cpu':case 'pvp':case 'train':start(n);return;
+ case 'cpu':case 'pvp':case 'train':drillIndex=0;start(n);return;
+ case 'drill':
+  if(mode!=='train'||dialog||screen==='title')return;
+  drillIndex=(drillIndex+1)%drills.length;
+  sim.newRound();clearRoundFX();setDrill();screen='fight';clearInput();pad();showCosts();break;
  case 'again':start(mode);return;
  case 'pause':if(screen!=='title'&&screen!=='outro')show('pause');break;
  case 'settings':show('options');break;
@@ -1792,6 +1989,7 @@ addEventListener('keydown',e=>{
  if(e.repeat)return;
  if(k==='KeyF')return act('full');
  if(k==='KeyM')return act('on');
+ if(k==='KeyT'&&mode==='train'&&!dialog&&screen!=='title'){e.preventDefault();return act('drill')}
  if(k==='Escape'||k==='KeyP')return act(dialog?'back':'pause');
  if(k==='KeyH'&&screen!=='outro')return act(dialog==='help'?'back':'help');
  if(dialog||screen==='title'){
@@ -2156,16 +2354,24 @@ function motes(x,y,n,dir,force,kind){
 }
 function onStrike(e){
  const {type,i,x,face=1}=e,y=Y+(e.z||0)-e.y;
- audio.play(type,e.final?1.32:.88,Math.max(-.65,Math.min(.65,((x-pan)/800-1)*.65)));
+ const panSound=Math.max(-.65,Math.min(.65,((x-pan)/800-1)*.65));
+ audio.play(type,e.final?1.32:.88,panSound);
+ if(type==='evade')audio.play('slash',.75,panSound);
+ if(e.guardBreak)audio.play('block',1.2,panSound);
+ if(type==='tired')return;
+ function notice(text,atX,atY,color,life=.52){
+  fx.push({type:'word',x:max(83,min(WORLD-83,atX)),y:atY,age:0,life,text,color});
+ }
  if(type==='hit'||type==='parry'||type==='block'){
-  const hit=type==='hit',big=e.final||type==='parry';
-  jolt=hit?(big?13:6):big?7:3;
-  glint=big?.14:.045;
+  const hit=type==='hit',big=e.final||type==='parry'||e.guardBreak;
+  jolt=hit?(big?11:5):big?7:3;
+  glint=big?.135:.04;
   motes(x,y,big?42:24,face,big?705:530,hit?'ink':'steel');
   fx.push({type:'flash',x,y,life:big?.29:.21,age:0,big,hit,face});
-  if(!hit||e.guardBreak)fx.push({type:'word',x:max(74,min(WORLD-74,x+face*62)),y:y-114,age:0,life:.5,text:e.guardBreak?'破防':big?'弹反':'挡',color:e.guardBreak||big?cinnabar:ink});
+  const text=e.guardBreak?'破防':type==='parry'?'弹反':type==='block'?'挡':e.counter;
+  if(text)notice(text,x+face*90,y-138,e.guardBreak||type==='parry'||e.counter?cinnabar:ink);
  }
- if(type==='evade')fx.push({type:'word',x,y:y-85,age:0,life:.47,text:'闪避',color:'#395b64'});
+ if(type==='evade')notice('闪避',x,y-185,'#205a59');
  if(['land','dash'].includes(type))motes(x,Y+(e.z||0)-2,12,1,type==='dash'?290:137,'dust');
  if(type==='special'){ultimateStart(e);seal='';jolt=4}
  ultimateEvent(e);
@@ -2200,18 +2406,18 @@ function tick(dt){
  }
  let [p1,p2]=input();taps.clear();playing++;
  if(mode==='train'){
-  const [a,b]=sim.fighters;p2={};
+  const [a]=sim.fighters;p2={};
   if(a.state!=='special')a.qi=100;
-  if(b.hp<=20||b.state==='idle'&&!a.combo)b.hp=100
  }
  sim.step(dt,p1,p2);
- const [left,right]=sim.fighters;
+ showCosts();
  // The arena fits the camera at a single fixed scale; no combat zoom.
  pan=(WORLD-W/ZOOM)*.5;
  for(const f of sim.fighters){
   if(!sim.freeze&&playing%3===0&&(f.state==='dash'||f.state==='special'&&abs(f.vx)>500))ghosts.push({f:{...f},t:clock});
   if(f.state==='run'&&f.age%16===8)motes(f.x,Y+f.z-4,4,1,100,'dust');
-  damage[f.i]=max(f.hp,damage[f.i]-dt*26)
+  damage[f.i]=max(f.hp,damage[f.i]-dt*rules.hp*.22);
+  spent[f.i]=max(f.stamina,spent[f.i]-dt*68);
  }
  if(sim.finished){
   if(sim.winner!==-1)match[sim.winner]++;
@@ -2238,7 +2444,10 @@ function floating(){
    for(let j=0;j<20;j++){const s=j%2?r*.12:r*(j%10===0?1.85:.48);ctx.lineTo(cos(j*pi/10)*s,sin(j*pi/10)*s)}
    ctx.fill();circle(0,0,16*fade,'#fff')
   }else{
-   ctx.shadowBlur=6;ctx.shadowColor='#fff9e9';title(v.text,0,-p*42,53,v.color)
+   ctx.shadowBlur=5;ctx.shadowColor='#fff9e9';
+   title(v.text,0,-p*42,51,v.color,calli,'center','bold');
+   ctx.lineJoin='round';ctx.strokeStyle='#fff6e5cf';ctx.lineWidth=5;
+   ctx.strokeText(v.text,0,-p*42);ctx.fillText(v.text,0,-p*42)
   }
   ctx.restore()
  }
@@ -2258,41 +2467,67 @@ const ring=bitmap(256,256,c=>{
  }
  c.strokeStyle='#c7a472';c.lineWidth=2;c.beginPath();c.arc(0,0,96,.4,6.59);c.stroke()
 });
+// 体力、剑气都从头像侧向内增长。体力每格正好对应一次重击。
+function meter(x,y,w,h,value,trail,bright,dark,divisions,glow){
+ ctx.save();
+ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w+7,y);
+ ctx.lineTo(x+w-2,y+h);ctx.lineTo(x,y+h);ctx.closePath();
+ ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle='#241e1a';ctx.stroke();
+ ctx.fillStyle='#382f28';ctx.fill();ctx.clip();
+ const color=ctx.createLinearGradient(0,y,0,y+h);
+ color.addColorStop(0,bright);color.addColorStop(1,dark);
+ const width=v=>v>0?Math.max(1,(w+7)*cap(v)):0;
+ ctx.fillStyle='#f9e2ba';ctx.fillRect(x,y,width(trail),h);
+ ctx.fillStyle=color;ctx.fillRect(x,y,width(value),h);
+ ctx.fillStyle='#fff7d480';ctx.fillRect(x,y,width(value),2);
+ if(glow){ctx.globalAlpha=.20+.13*sin(7*clock);ctx.fillStyle='#fff5cb';ctx.fillRect(x,y,width(value),h);ctx.globalAlpha=1}
+ for(let j=1;j<divisions;j++){
+  ctx.fillStyle='#2b231fdc';ctx.fillRect(x+(w+7)*j/divisions-1,y,2,h);
+ }
+ ctx.restore();
+}
 function hudSide(f){
- const i=f.i,dir=i?-1:1,px=n=>i?W-n:n;
+ const i=f.i,px=n=>i?W-n:n,align=i?'right':'left';
+ const hp=f.hp/rules.hp,sp=f.stamina/rules.stamina,low=f.stamina<rules.heavyCost;
+ const tired=f.denied>0||f.guardLock>0;
  ctx.save();if(i){ctx.translate(W,0);ctx.scale(-1,1)}
  ctx.save();ctx.globalAlpha=.88;ctx.drawImage(blackBrush,61,10,334,64);ctx.restore();
  const grad=ctx.createLinearGradient(100,0,700,0);
- grad.addColorStop(0,i?'#65151a':'#162429');grad.addColorStop(1,i?'#ca4026':'#396068');
+ grad.addColorStop(0,i?'#65151a':'#162429');grad.addColorStop(1,i?'#ca4026':'#3b6073');
  ctx.beginPath();ctx.moveTo(100,73);ctx.lineTo(717,73);ctx.lineTo(696,105);ctx.lineTo(100,105);ctx.closePath();
  ctx.fillStyle=paper;ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=ink;ctx.stroke();ctx.clip();
- ctx.fillStyle='#b9aa96';ctx.fillRect(100,75,620,28);
- ctx.fillStyle='#e59a4d';ctx.fillRect(100,75,42+damage[i]*5.73,28);
- ctx.fillStyle=grad;ctx.fillRect(100,75,42+f.hp*5.73,28);
- ctx.fillStyle='#ffffec38';ctx.fillRect(100,77,42+f.hp*5.73,3);
- for(let j=1;j<10;j++){ctx.fillStyle='#2a170e4d';ctx.fillRect(141+57*j,76,1.6,28)}
+ ctx.fillStyle='#b9aa96';ctx.fillRect(100,73,620,32);
+ ctx.fillStyle='#e59a4d';ctx.fillRect(100,73,44+573*damage[i]/rules.hp,32);
+ ctx.fillStyle=grad;ctx.fillRect(100,73,44+573*hp,32);
+ ctx.fillStyle='#ffffec38';ctx.fillRect(100,76,44+573*hp,3);
+ for(let j=1;j<12;j++){ctx.fillStyle='#2a170e50';ctx.fillRect(144+573*j/12,74,1.6,30)}
  ctx.restore();
  ctx.save();if(i){ctx.translate(W,0);ctx.scale(-1,1)}
- ctx.fillStyle='#322a24e6';ctx.fillRect(116,115,393,15);
- ctx.fillStyle=f.qi>=100?'#edb443':'#d29852';ctx.fillRect(138,118,368*f.qi/100,9);
- for(let j=1;j<4;j++){ctx.fillStyle='#362114';ctx.fillRect(138+92*j,115,2,15)}
- if(f.qi>=100){ctx.fillStyle='rgba(255,242,192,'+(.22+.2*sin(9*clock))+')';ctx.fillRect(141,118,365,9)}
+ meter(206,117,332,14,sp,spent[i]/rules.stamina,low?'#f48a4d':'#77dcb3',low?'#c54728':'#22826d',4,tired);
+ meter(206,146,265,11,f.qi/100,0,'#ffda86','#cd8330',4,f.qi>=100);
  diamond(657,43,match[i]>0);diamond(694,43,match[i]>1);
  ctx.restore();
  ctx.drawImage(portraits[i],px(85)-68,10,136,136);
  title(names[i],px(204),46,45,paper);
  title(!i?'1P':mode==='cpu'?'电脑':mode==='pvp'?'2P':'陪练',px(294),44,23,'#ecca93',kai,'center','bold');
- ctx.save();ctx.shadowColor=paper;ctx.shadowBlur=4;
- title(f.qi>=100?(i?(mode==='pvp'?'必杀  −':'气满'):(touch?'气满':'必杀  I')):'剑气',px(520),125,24,f.qi>=100?cinnabar:ink,kai,i?'right':'left','bold');
- if(f.combo>1&&f.comboTime>0){
+ ctx.save();ctx.shadowColor=paper;ctx.shadowBlur=5;
+ title(f.hp,px(520)-1,43,35,hp<=.25?cinnabar:ink,'Georgia,serif','right','bold');
+ title('/ '+rules.hp,px(520)+4,46,23,'#5c4536','Georgia,serif','left','bold');
+ title('体力',px(172),125,23,low?cinnabar:'#194e43',kai,'center','bold');
+ title('剑气',px(172),154,23,'#75451a',kai,'center','bold');
+ title(Math.floor(f.stamina),px(558),124,23,low||tired?cinnabar:'#193f37','Georgia,serif',align,'bold');
+ if(tired)title(f.guardLock?'力竭':'需 '+f.required,px(607),126,23,cinnabar,kai,align,'bold');
+ if(f.qi>=100)title(i?(mode==='pvp'?'必杀  −':'气满'):(touch?'气满':'必杀  I'),px(492),154,23,cinnabar,kai,align,'bold');
+ if((f.combo>1||mode==='train'&&f.combo)&&f.comboTime>0){
   ctx.globalAlpha=cap(f.comboTime/15);
-  title(f.combo+' 连击',px(159),221,64,i?cinnabar:ink)
+  if(f.combo>1)title(f.combo+' 连击',px(146),215,47,i?cinnabar:ink,calli,align,'bold');
+  title(f.comboDamage+' 伤害',px(f.combo>1?313:148),219,29,ink,kai,align,'bold')
  }
  ctx.restore()
 }
 function hud(){
  ctx.save();
- const g=ctx.createLinearGradient(0,0,0,166);g.addColorStop(0,'#f8edd9a8');g.addColorStop(1,'#f8edd900');ctx.fillStyle=g;ctx.fillRect(0,0,W,166);
+ const g=ctx.createLinearGradient(0,0,0,209);g.addColorStop(0,'#f8edd9c5');g.addColorStop(.72,'#f8edd990');g.addColorStop(1,'#f8edd900');ctx.fillStyle=g;ctx.fillRect(0,0,W,209);
  sim.fighters.forEach(hudSide);
  ctx.drawImage(ring,732,6,136,136);
  const num=mode==='train'?'∞':String(Math.ceil(sim.timeLeft)).padStart(2,'0');
